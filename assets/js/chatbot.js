@@ -1,84 +1,52 @@
 const AhooraChat = (() => {
-  const replies = [
-    { keys: ["باتری", "تعویض باتری", "battery"], text: "برای تعویض باتری در محل، از بخش رزرو نوبت مدل گوشی و زمان را انتخاب کنید. ظرفیت روزانه هر خدمت جداگانه مدیریت می‌شود." },
-    { keys: ["lcd", "ال سی دی", "ال‌سی‌دی", "صفحه"], text: "تعویض ال‌سی‌دی از خدمات غیرحضوری است. می‌توانید مدل گوشی و عکس خرابی را هنگام ثبت سفارش آپلود کنید." },
-    { keys: ["قیمت", "هزینه"], text: "قیمت‌ها بر اساس مدل و نوع خدمت در صفحه خدمات و رزرو نمایش داده می‌شوند و از پنل مدیریت قابل تغییرند." },
-    { keys: ["پیگیری", "سفارش", "رزرو"], text: "برای پیگیری وارد حساب کاربری شوید یا با کد پیگیری در بخش حساب، وضعیت را ببینید." },
-    { keys: ["فروشگاه", "خرید", "محصول"], text: "در فروشگاه اهورا گوشی، ایرپاد، گلس، قاب، شارژر و قطعات موجود است. فیلتر برند و قیمت هم فعال است." },
-    { keys: ["پرداخت", "درگاه"], text: "پرداخت آنلاین از طریق درگاه (بله‌پی) برای خرید و رزرو پشتیبانی می‌شود." },
-    { keys: ["سلام", "درود", "hi", "hello"], text: "سلام! چطور می‌تونم کمکتون کنم؟ درباره خدمات، محصولات یا رزرو بپرسید." },
-  ];
-
-  function answer(msg) {
-    const q = (msg || "").toLowerCase();
-    for (const r of replies) {
-      if (r.keys.some((k) => q.includes(k.toLowerCase()))) return r.text;
-    }
-    return "سوالت رو دریافت کردم. می‌تونی از منوی سایت بخش خدمات، فروشگاه یا رزرو نوبت را باز کنی. برای اتصال به هوش مصنوعی، این ماژول آماده‌ی توسعه است.";
+  "use strict";
+  const normalize = x => String(x || "").toLowerCase().replace(/[يى]/g,"ی").replace(/ك/g,"ک").replace(/[۰-۹]/g,c=>"۰۱۲۳۴۵۶۷۸۹".indexOf(c)).replace(/[٠-٩]/g,c=>"٠١٢٣٤٥٦٧٨٩".indexOf(c)).replace(/\u200c/g," ").trim();
+  function answer(input) {
+    const q=normalize(input);
+    if (/باد.?کرد|متورم|دود|آتش|بوی سوخت/.test(q)) return "اگر باتری متورم شده یا دود می‌کند، از شارژ و استفاده خودداری کنید. در صورت خطر فوری از دستگاه فاصله بگیرید و با خدمات اضطراری تماس بگیرید.";
+    if (/پیگیری|کد رهگیری|وضعیت سفارش/.test(q)) return "برای مشاهده وضعیت سفارش وارد حساب کاربری شوید. من به اطلاعات خصوصی سفارش دسترسی ندارم.";
+    if (/قیمت|هزینه|چند تومن|چقدر|تعرفه/.test(q)) return "هزینه به مدل دقیق گوشی و نوع خدمت بستگی دارد. لطفاً قیمت و شرایط روز را در بخش رزرو یا از پشتیبانی بررسی کنید.";
+    if (/گارانتی|ضمانت/.test(q)) return "شرایط ضمانت به نوع قطعه و خدمت بستگی دارد؛ لطفاً شرایط رسمی همان خدمت را از پشتیبانی بررسی کنید.";
+    if (/باتری|باطری|battery|شارژ نگه|سلامت باتری/.test(q)) return "برای تعویض باتری آیفون در محل، مدل دقیق دستگاه و زمان مورد نظر را در فرم رزرو مشخص کنید. ثبت درخواست به معنی تأیید نهایی نیست.";
+    if (/ال سی دی|lcd|صفحه|نمایشگر|دوربین|تعمیر/.test(q)) return "برای تعمیرات تخصصی، نوع خرابی و مدل گوشی را در بخش خدمات مشخص کنید. تشخیص و هزینه نهایی پس از بررسی اعلام می‌شود.";
+    if (/رزرو|نوبت|وقت|فردا|امروز/.test(q)) return "برای دریافت نوبت، فرم رزرو را باز کنید و خدمت، مدل گوشی و زمان موجود را انتخاب کنید.";
+    if (/فروشگاه|خرید|محصول/.test(q)) return "برای بررسی موجودی و قیمت روز محصولات، به فروشگاه اهورا تل مراجعه کنید.";
+    if (/سلام|درود/.test(q)) return "سلام، من دستیار هوشمند اهورا تل هستم. برای رزرو، تعویض باتری یا تعمیر گوشی چطور می‌تونم کمکتون کنم؟";
+    return "اطلاعات قطعی درباره این مورد ندارم. می‌توانید از بخش خدمات یا پشتیبانی اهورا تل کمک بگیرید.";
   }
-
   function mount() {
     if (document.getElementById("ah-chat-root")) return;
-    const site = AhooraStore.site.get();
-    const root = document.createElement("div");
-    root.id = "ah-chat-root";
-    root.innerHTML = `
-      <button class="ah-chat-toggle" id="ahChatToggle" aria-label="چت‌بات" type="button"><i class="bi bi-chat-dots-fill"></i></button>
-      <div class="ah-chat" id="ahChat" role="dialog" aria-label="گفتگو با اهورا تل">
-        <div class="ah-chat-head">
-          <strong>دستیار اهورا تل</strong>
-          <button type="button" class="ah-icon-btn" id="ahChatClose" aria-label="بستن">✕</button>
-        </div>
-        <div class="ah-chat-body" id="ahChatBody"></div>
-        <div class="ah-chat-suggestions" id="ahChatSuggestions"></div>
-        <div class="ah-chat-foot">
-          <input type="text" id="ahChatInput" placeholder="پیام خود را بنویسید..." aria-label="پیام">
-          <button type="button" class="ah-btn ah-btn-primary ah-btn-sm" id="ahChatSend">ارسال</button>
-        </div>
-      </div>`;
-    document.body.appendChild(root);
-
-    const body = document.getElementById("ahChatBody");
-    const push = (text, who) => {
-      const d = document.createElement("div");
-      d.className = `ah-chat-msg ${who}`;
-      d.textContent = text;
-      body.appendChild(d);
-      body.scrollTop = body.scrollHeight;
-    };
-
-    push(site.chatbot?.welcome || "سلام!", "bot");
-
-    const sug = document.getElementById("ahChatSuggestions");
-    (site.chatbot?.suggestions || []).forEach((s) => {
-      const b = document.createElement("button");
-      b.type = "button";
-      b.textContent = s;
-      b.addEventListener("click", () => {
-        push(s, "user");
-        push(answer(s), "bot");
-      });
-      sug.appendChild(b);
-    });
-
-    const send = () => {
-      const input = document.getElementById("ahChatInput");
-      const val = input.value.trim();
-      if (!val) return;
-      push(val, "user");
-      push(answer(val), "bot");
-      input.value = "";
-    };
-
-    document.getElementById("ahChatToggle").onclick = () =>
-      document.getElementById("ahChat").classList.toggle("open");
-    document.getElementById("ahChatClose").onclick = () =>
-      document.getElementById("ahChat").classList.remove("open");
-    document.getElementById("ahChatSend").onclick = send;
-    document.getElementById("ahChatInput").addEventListener("keydown", (e) => {
-      if (e.key === "Enter") send();
-    });
+    const root=document.createElement("div"); root.id="ah-chat-root"; root.dir="rtl";
+    const prefix=typeof AhooraUtils!=="undefined"?AhooraUtils.pathPrefix():"";
+    const config=window.AHOORA_VOICE_CONFIG||{};
+    const routes={booking:config.bookingUrl||prefix+"pages/booking.html",battery:config.batteryUrl||prefix+"pages/battery.html",services:config.servicesUrl||prefix+"pages/services.html",account:config.accountUrl||prefix+"pages/account.html",contact:config.contactUrl||prefix+"pages/contact.html"};
+    const endpoint=config.endpoint||"/api/ahvoice/session";
+    root.innerHTML='<style>#ah-chat-root .ahv-launch{position:fixed;bottom:94px;left:18px;z-index:10010;border:0;background:#095de0;color:white;border-radius:32px;padding:13px 17px;box-shadow:0 6px 25px #095de055;font:600 13px inherit;cursor:pointer}#ah-chat-root .ahv-panel{position:fixed;bottom:151px;left:16px;width:min(380px,calc(100vw - 32px));max-height:calc(100dvh - 170px);z-index:10011;background:#fff;color:#14213d;border:1px solid #e4e9f2;border-radius:24px;box-shadow:0 16px 70px #10254b38;overflow:auto;padding:18px;font-family:inherit}#ah-chat-root [hidden]{display:none!important}#ah-chat-root button{cursor:pointer;font-family:inherit}#ah-chat-root .ahv-head{display:flex;align-items:center;justify-content:space-between;gap:10px}#ah-chat-root .ahv-close{background:#f1f4f9;border:0;border-radius:50%;width:34px;height:34px;color:#17233b}#ah-chat-root .ahv-center{text-align:center;margin:18px 0 12px}#ah-chat-root .ahv-orb{width:94px;height:94px;border-radius:50%;margin:0 auto 13px;background:radial-gradient(circle at 30% 22%,#dcf8ff,#5db7ff 35%,#1663e9 65%,#2637a5);box-shadow:0 0 0 10px #eaf2ff,0 10px 35px #397cff4a;display:grid;place-items:center;color:white;font-size:32px}#ah-chat-root [data-state=live] .ahv-orb,#ah-chat-root [data-state=listening] .ahv-orb{animation:ahv-pulse 1.8s infinite ease-in-out}@keyframes ahv-pulse{50%{transform:scale(1.08);box-shadow:0 0 0 17px #dceaff}}@media(prefers-reduced-motion:reduce){#ah-chat-root .ahv-orb{animation:none!important}}#ah-chat-root .ahv-status{font-size:13px;font-weight:700;min-height:21px}#ah-chat-root .ahv-hint{font-size:11px;color:#64748b;line-height:1.8}#ah-chat-root .ahv-primary{background:#095de0;color:#fff;border:0;border-radius:13px;padding:12px;width:100%;font-weight:700}#ah-chat-root .ahv-secondary{background:#edf3fc;color:#164987;border:0;border-radius:10px;padding:8px 12px;font-size:12px}#ah-chat-root .ahv-links{display:flex;gap:7px;flex-wrap:wrap;margin:12px 0}#ah-chat-root .ahv-links a{font-size:11px;color:#095de0;background:#edf4ff;border-radius:10px;padding:8px 10px;text-decoration:none}#ah-chat-root .ahv-log{max-height:145px;overflow:auto;font-size:13px;line-height:1.85;display:grid;gap:8px}#ah-chat-root .ahv-msg{padding:8px 10px;border-radius:12px;background:#f3f5f9;overflow-wrap:anywhere}#ah-chat-root .ahv-user{background:#e2eeff;margin-right:24px}#ah-chat-root .ahv-form{display:flex;gap:6px;margin-top:10px}#ah-chat-root .ahv-form input{min-width:0;flex:1;border:1px solid #dbe2ed;border-radius:10px;padding:10px;font:inherit;font-size:12px}#ah-chat-root .ahv-row{display:flex;gap:7px;justify-content:center;margin-top:8px}</style><button type="button" class="ahv-launch" aria-expanded="false" aria-controls="ahv-panel">◉ دستیار صوتی</button><section class="ahv-panel" id="ahv-panel" role="dialog" aria-label="دستیار صوتی اهورا تل" hidden><div class="ahv-head"><strong>دستیار هوشمند اهورا تل</strong><button type="button" class="ahv-close" aria-label="بستن">×</button></div><div class="ahv-center"><div class="ahv-orb" aria-hidden="true"><svg width="42" height="42" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3m-4 0h8"/></svg></div><div class="ahv-status" role="status">آماده گفت‌وگو</div><p class="ahv-hint">من یک دستیار هوش مصنوعی هستم. با شروع مکالمه، صدای شما برای پردازش ارسال می‌شود. اطلاعات بانکی و رمز عبور را بیان نکنید.</p></div><button type="button" class="ahv-primary">شروع مکالمه زنده</button><div class="ahv-row"><button type="button" class="ahv-secondary ahv-local">گفتار مرورگر</button><button type="button" class="ahv-secondary ahv-mute" hidden>قطع میکروفون</button></div><div class="ahv-links"></div><div class="ahv-log" role="log" aria-live="polite"></div><form class="ahv-form"><input aria-label="پیام" placeholder="یا سوال خود را بنویسید..." maxlength="400" required><button class="ahv-secondary" type="submit">ارسال</button></form></section>';
+    document.body.append(root);
+    const $=s=>root.querySelector(s), panel=$(".ahv-panel"), launch=$(".ahv-launch"), primary=$(".ahv-primary"), mute=$(".ahv-mute"), local=$(".ahv-local"), log=$(".ahv-log"), field=$("input"), status=$(".ahv-status");
+    let pc=null, channel=null, stream=null, audio=null, recognition=null, timer=null, abort=null, generation=0, state="idle";
+    function setState(s,t){state=s;panel.dataset.state=s;status.textContent=t;primary.textContent=s==="idle"?"شروع مکالمه زنده":"پایان مکالمه";mute.hidden=s!=="live";local.disabled=s!=="idle";}
+    function push(t,who="bot"){if(!t)return;const d=document.createElement("div");d.className="ahv-msg"+(who==="user"?" ahv-user":"");d.textContent=t;log.append(d);while(log.children.length>30)log.firstChild.remove();log.scrollTop=log.scrollHeight;}
+    function addLinks(){if(config.preview){const a=document.createElement("a");a.href="https://ahuratell.com";a.textContent="سایت اصلی اهوراتل";$(".ahv-links").append(a);return;}for(const [key,label] of [["booking","رزرو نوبت"],["battery","تعویض باتری"],["services","خدمات"],["account","پیگیری"],["contact","پشتیبانی"]]){const a=document.createElement("a");a.href=routes[key];a.textContent=label;$(".ahv-links").append(a);}}
+    function stop(message="آماده گفت‌وگو"){generation++;clearTimeout(timer);abort?.abort();abort=null;try{recognition?.abort();}catch{}recognition=null;try{channel?.close();pc?.close();}catch{}channel=null;pc=null;stream?.getTracks().forEach(t=>t.stop());stream=null;if(audio){audio.srcObject=null;audio.remove();audio=null;}if(window.speechSynthesis)window.speechSynthesis.cancel();mute.textContent="قطع میکروفون";setState("idle",message);}
+    function showEvent(e){let data;try{data=JSON.parse(e.data);}catch{return;}switch(data.type){case "session.created":case "session.updated":setState("live","متصل؛ صحبت کنید");break;case "input_audio_buffer.speech_started":status.textContent="در حال شنیدن…";break;case "input_audio_buffer.speech_stopped":status.textContent="در حال پاسخ‌گویی…";break;case "conversation.item.input_audio_transcription.completed":push(data.transcript,"user");break;case "response.output_audio_transcript.done":push(data.transcript);break;case "response.output_text.done":push(data.text);break;case "response.done":status.textContent="متصل؛ صحبت کنید";break;case "error":stop("خطا در مکالمه؛ دوباره تلاش کنید");break;}}
+    async function start(){if(state!=="idle"){stop();return;}if(config.preview&&!config.enabled){setState("idle","API هنوز فعال نشده است؛ حالت متنی را امتحان کنید");return;}if(config.preview&&!config.getTestCode?.()){setState("idle","ابتدا کد دسترسی آزمایش را وارد کنید");return;}if(!window.isSecureContext||!navigator.mediaDevices?.getUserMedia||!window.RTCPeerConnection){setState("idle","مرورگر یا اتصال امن برای مکالمه زنده لازم است");return;}const id=++generation;setState("connecting","در حال اتصال…");try{
+      const media=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});if(id!==generation){media.getTracks().forEach(t=>t.stop());return;}stream=media;
+      pc=new RTCPeerConnection();const current=pc;audio=document.createElement("audio");audio.autoplay=true;audio.setAttribute("playsinline","");root.append(audio);
+      current.ontrack=e=>{if(id===generation&&audio){audio.srcObject=e.streams[0];audio.play().catch(()=>{status.textContent="برای شنیدن، روی صفحه لمس کنید";});}};
+      stream.getTracks().forEach(t=>current.addTrack(t,stream));channel=current.createDataChannel("oai-events");channel.onmessage=e=>{if(id===generation)showEvent(e);};channel.onopen=()=>{if(id===generation)setState("live","متصل؛ صحبت کنید");};channel.onclose=()=>{if(id===generation)stop("ارتباط پایان یافت");};current.onconnectionstatechange=()=>{if(id===generation&&["failed","closed"].includes(current.connectionState))stop("ارتباط قطع شد");};
+      const offer=await current.createOffer();await current.setLocalDescription(offer);if(id!==generation)return;abort=new AbortController();timer=setTimeout(()=>{if(id===generation)stop("اتصال برقرار نشد؛ دوباره تلاش کنید");},25000);
+      const r=await fetch(endpoint,{method:"POST",headers:{"Content-Type":"application/sdp",...(config.preview?{"X-Ahoora-Test-Code":config.getTestCode?.()||""}:{})},body:current.localDescription.sdp,signal:abort.signal,credentials:"same-origin"});if(r.status===401){stop("کد دسترسی اشتباه است");return;}if(r.status===429){stop("سقف درخواست آزمایشی؛ بعداً امتحان کنید");return;}if(!r.ok)throw Error("backend");const sdp=await r.text();if(id!==generation)return;await current.setRemoteDescription({type:"answer",sdp});clearTimeout(timer);timer=setTimeout(()=>{if(id===generation)stop("زمان مکالمه پایان یافت");},180000);
+    }catch(e){if(id===generation)stop(e.name==="NotAllowedError"?"دسترسی میکروفون را فعال کنید":"مکالمه زنده در دسترس نیست؛ از متن یا گفتار مرورگر استفاده کنید");}}
+    function speak(t){if(!window.speechSynthesis)return;const voice=window.speechSynthesis.getVoices().find(v=>/^fa(-|$)/i.test(v.lang));if(!voice){status.textContent="صدای فارسی در دستگاه در دسترس نیست؛ پاسخ متنی نمایش داده شد";return;}const u=new SpeechSynthesisUtterance(t);u.lang="fa-IR";u.voice=voice;window.speechSynthesis.speak(u);}
+    function send(t,spoken=false){t=t.trim().slice(0,400);if(!t)return;push(t,"user");if(state==="live"&&channel?.readyState==="open"){channel.send(JSON.stringify({type:"conversation.item.create",item:{type:"message",role:"user",content:[{type:"input_text",text:t}]}}));channel.send(JSON.stringify({type:"response.create"}));}else{const reply=answer(t);push(reply);if(spoken)speak(reply);}}
+    function browserVoice(){if(state!=="idle")return;const R=window.SpeechRecognition||window.webkitSpeechRecognition;if(!R){status.textContent="تشخیص گفتار در این مرورگر در دسترس نیست";return;}const id=++generation;try{recognition=new R();recognition.lang="fa-IR";recognition.interimResults=false;recognition.continuous=false;setState("listening","در حال شنیدن…");recognition.onresult=e=>{if(id!==generation)return;setState("idle","حالت پاسخ‌های محدود مرورگر");send(e.results[0][0].transcript,true);};recognition.onerror=()=>{if(id===generation)stop("تشخیص گفتار انجام نشد؛ دوباره تلاش کنید");};recognition.onend=()=>{if(id===generation){recognition=null;if(state==="listening")setState("idle","آماده گفت‌وگو");}};recognition.start();}catch{stop("دسترسی گفتار مرورگر ممکن نیست");}}
+    launch.onclick=()=>{panel.hidden=!panel.hidden;launch.setAttribute("aria-expanded",String(!panel.hidden));if(panel.hidden)stop();else primary.focus();};
+    $(".ahv-close").onclick=()=>{panel.hidden=true;launch.setAttribute("aria-expanded","false");stop();launch.focus();};
+    primary.onclick=start;local.onclick=browserVoice;mute.onclick=()=>{if(!stream)return;const tracks=stream.getAudioTracks();const enabled=!tracks[0]?.enabled;tracks.forEach(t=>t.enabled=enabled);mute.textContent=enabled?"قطع میکروفون":"وصل میکروفون";};
+    $(".ahv-form").onsubmit=e=>{e.preventDefault();if(state==="connecting"||state==="listening")return;send(field.value);field.value="";};
+    panel.addEventListener("keydown",e=>{if(e.key==="Escape")$(".ahv-close").click();});window.addEventListener("pagehide",()=>stop());document.addEventListener("visibilitychange",()=>{if(document.hidden&&state!=="idle")stop("برای حفظ حریم خصوصی مکالمه پایان یافت");});
+    addLinks();push("سلام! من دستیار اهورا تل هستم. درباره تعویض باتری، تعمیرات و رزرو بپرسید.");
   }
-
-  return { mount, answer };
+  return {mount,answer};
 })();
