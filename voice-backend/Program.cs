@@ -10,7 +10,7 @@ builder.Services.AddHttpClient("openai-voice", c => c.Timeout = TimeSpan.FromSec
 builder.Services.AddRateLimiter(o =>
 {
     o.RejectionStatusCode = 429;
-    o.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(ctx =>
+    o.AddPolicy("voice", (HttpContext ctx) =>
         RateLimitPartition.GetFixedWindowLimiter(
             ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown",
             _ => new FixedWindowRateLimiterOptions {
@@ -19,18 +19,36 @@ builder.Services.AddRateLimiter(o =>
             }));
 });
 var app = builder.Build();
+app.Use(async (ctx,next) => {
+    ctx.Response.Headers["X-Robots-Tag"] = "noindex, nofollow";
+    ctx.Response.Headers["Referrer-Policy"] = "no-referrer";
+    ctx.Response.Headers["X-Content-Type-Options"] = "nosniff";
+    await next();
+});
+app.UseDefaultFiles();
+app.UseStaticFiles();
 app.UseRateLimiter();
+bool Ready(IConfiguration cfg) => string.Equals(cfg["AHOORA_VOICE_ENABLED"],"true",StringComparison.OrdinalIgnoreCase)
+    && !string.IsNullOrWhiteSpace(cfg["OPENAI_API_KEY"]) && !string.IsNullOrWhiteSpace(cfg["AHOORA_TEST_CODE"]);
+app.MapGet("/healthz", () => Results.Ok(new { status = "ok" }));
+app.MapGet("/api/ahvoice/status", (HttpContext ctx, IConfiguration cfg) => {
+    ctx.Response.Headers.CacheControl = "no-store";
+    return Results.Ok(new { enabled = Ready(cfg), mode = "private-preview" });
+});
 app.MapPost("/api/ahvoice/session", async (HttpContext ctx, IHttpClientFactory factory, IConfiguration cfg) =>
 {
     ctx.Response.Headers.CacheControl = "no-store";
     if (!string.Equals(cfg["AHOORA_VOICE_ENABLED"], "true", StringComparison.OrdinalIgnoreCase))
         return Results.StatusCode(503);
-    var allowedOrigin = cfg["AHOORA_VOICE_ORIGIN"];
+    var allowedOrigin = cfg["AHOORA_VOICE_ORIGIN"] ?? cfg["RENDER_EXTERNAL_URL"];
     var key = cfg["OPENAI_API_KEY"];
-    if (string.IsNullOrWhiteSpace(allowedOrigin) || string.IsNullOrWhiteSpace(key))
+    if (!Ready(cfg) || string.IsNullOrWhiteSpace(allowedOrigin) || string.IsNullOrWhiteSpace(key))
         return Results.StatusCode(503);
     if (!string.Equals(ctx.Request.Headers.Origin.ToString(), allowedOrigin, StringComparison.OrdinalIgnoreCase))
         return Results.StatusCode(403);
+    if (!CryptographicOperations.FixedTimeEquals(
+        SHA256.HashData(Encoding.UTF8.GetBytes(ctx.Request.Headers["X-Ahoora-Test-Code"].ToString())),
+        SHA256.HashData(Encoding.UTF8.GetBytes(cfg["AHOORA_TEST_CODE"]!)))) return Results.StatusCode(401);
     if (!string.Equals(ctx.Request.ContentType?.Split(';')[0], "application/sdp", StringComparison.OrdinalIgnoreCase))
         return Results.StatusCode(415);
     const int maxBytes = 32768;
@@ -60,6 +78,7 @@ app.MapPost("/api/ahvoice/session", async (HttpContext ctx, IHttpClientFactory f
         type = "realtime",
         model = cfg["AHOORA_VOICE_MODEL"] ?? "gpt-realtime-2.1-mini",
         instructions,
+        max_output_tokens = 500,
         audio = new { output = new { voice = "marin" } }
     });
     using var form = new MultipartFormDataContent();
@@ -74,10 +93,23 @@ app.MapPost("/api/ahvoice/session", async (HttpContext ctx, IHttpClientFactory f
     {
         using var response = await factory.CreateClient("openai-voice").SendAsync(req,ctx.RequestAborted);
         if (!response.IsSuccessStatusCode) return Results.StatusCode(502);
+        var callId = response.Headers.Location?.ToString().Split('/').LastOrDefault();
+        if (!string.IsNullOrEmpty(callId) && callId.StartsWith("rtc_"))
+        {
+            _ = Task.Run(async () => {
+                await Task.Delay(TimeSpan.FromMinutes(3));
+                try {
+                    using var hangup = new HttpRequestMessage(HttpMethod.Post, "https://api.openai.com/v1/realtime/calls/" + Uri.EscapeDataString(callId) + "/hangup");
+                    hangup.Headers.Authorization = new AuthenticationHeaderValue("Bearer",key);
+                    using var client = factory.CreateClient("openai-voice");
+                    using var result = await client.SendAsync(hangup);
+                } catch { /* best-effort timeout; provider billing limits still required */ }
+            });
+        }
         var answer = await response.Content.ReadAsStringAsync(ctx.RequestAborted);
         return Results.Text(answer,"application/sdp");
     }
     catch (HttpRequestException) { return Results.StatusCode(502); }
     catch (OperationCanceledException) { return Results.StatusCode(504); }
-});
+}).RequireRateLimiting("voice");
 app.Run();
